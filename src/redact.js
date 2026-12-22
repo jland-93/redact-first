@@ -76,24 +76,47 @@ export function mergeItems(text, ...lists) {
   return arr.filter((a) => !arr.some((b) => b !== a && b.text.length > a.text.length && b.text.includes(a.text)));
 }
 
+const TOKEN = /\[(?:PERSON|EMAIL|PHONE|ADDRESS|DATE_OF_BIRTH|ID_NUMBER|FINANCIAL|SECRET|CONFIDENTIAL)_\d+\]/g;
+
 export function mask(text, items) {
-  const counters = {};
-  const map = [];
-  let out = text;
-  const active = items.filter((i) => i.on).sort((a, b) => b.text.length - a.text.length);
+  const active = items.filter((i) => i.on && i.text).sort((a, b) => b.text.length - a.text.length);
+  const owner = new Array(text.length).fill(null);
   for (const it of active) {
-    counters[it.type] = (counters[it.type] || 0) + 1;
-    const token = `[${it.type}_${counters[it.type]}]`;
-    map.push({ token, value: it.text, type: it.type });
-    out = out.split(it.text).join(token);
+    for (let at = text.indexOf(it.text); at !== -1; at = text.indexOf(it.text, at + 1)) {
+      for (let i = at; i < at + it.text.length; i += 1) owner[i] ??= it;
+    }
+  }
+  const counters = {};
+  const tokens = new Map();
+  const map = [];
+  let out = "";
+  for (let i = 0; i < text.length; ) {
+    if (!owner[i]) {
+      out += text[i];
+      i += 1;
+      continue;
+    }
+    const start = i;
+    while (i < text.length && owner[i]) i += 1;
+    const value = text.slice(start, i);
+    if (!tokens.has(value)) {
+      const { type } = owner[start];
+      let token;
+      do {
+        counters[type] = (counters[type] || 0) + 1;
+        token = `[${type}_${counters[type]}]`;
+      } while (text.includes(token));
+      tokens.set(value, token);
+      map.push({ token, value, type });
+    }
+    out += tokens.get(value);
   }
   return { masked: out, map };
 }
 
 export function unmask(text, map) {
-  let out = text;
-  for (const { token, value } of map) out = out.split(token).join(value);
-  return out.replace(/\[(?:PERSON|EMAIL|PHONE|ADDRESS|DATE_OF_BIRTH|ID_NUMBER|FINANCIAL|SECRET|CONFIDENTIAL)_\d+\]/g, "___");
+  const values = new Map(map.map(({ token, value }) => [token, value]));
+  return text.replace(TOKEN, (token) => values.get(token) ?? "___");
 }
 
 export function leaked(text, map) {

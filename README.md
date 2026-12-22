@@ -48,9 +48,26 @@ Other Firebase products: **App Check** (reCAPTCHA Enterprise for the web app, de
 
 See [eval/RESULTS.md](eval/RESULTS.md): on 12 self-written work messages with 30 sensitive values, Gemini Nano on-device plus rules found 30/30; local rules alone found 24/30 in the first version and 30/30 after a rule update (written while looking at this set; a separate held-out check found 9/9 with no false masks).
 
+## Contracts
+
+`mask` and `unmask` in [src/redact.js](src/redact.js) promise the following for any text and any list of detected values, including a list from a model that returns arbitrary substrings. `npm test` checks them on 40,000 generated texts ([test/redact.contract.test.js](test/redact.contract.test.js)).
+
+| Contract | What holds |
+| --- | --- |
+| M1 | No character that lies inside an occurrence of a value you left switched on is sent. Overlapping values are hidden as one piece |
+| M2 | Each token stands for one value, each value has one token, and no token already occurs in your text |
+| M3 | Restoring the masked text gives back your text exactly, unless your text already held something shaped like a token |
+| M4 | In an answer each token is replaced once by its value, and a token that was never issued becomes `___` |
+
+What the contracts rest on:
+
+- They say nothing about detection. A value that neither the rules nor the model found is sent as it is.
+- A value is matched as exact text. The same value written with other spacing or letter case is a different value.
+- A failing contract test is answered by fixing the code or by reporting the case, not by loosening the contract or the generator.
+
 ## Built during the submission period
 
-All code was written between Nov 16 and Nov 30, 2026. Open-source dependencies: Firebase JS SDK, Vite. An AI coding assistant (Claude) was used during development.
+The submitted version (commit `07851d1`) was written between Nov 16 and Nov 30, 2026. The contracts above, their tests and the rewrite of `mask` and `unmask` that they led to were added on Dec 22, 2026. Open-source dependencies: Firebase JS SDK, Vite. An AI coding assistant (Claude) was used during development.
 
 ## License
 
